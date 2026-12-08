@@ -1,0 +1,13 @@
+[app]
+name = "Vacuum Town"
+url = "https://vt.livive.net/"
+
+[server]
+host = "0.0.0.0"
+port = 5173
+
+[game]
+round_duration_seconds = 120
+welcome_coins = 100
+milestone_coins = 25
+round_completion_coins = 25
