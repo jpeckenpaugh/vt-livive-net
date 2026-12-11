@@ -302,18 +302,76 @@ function frame(t){const dt=Math.min((t-last)/1000,.04)||0;last=t;if(state==='pla
  trail.forEach(mark=>mark.life-=dt);trail=trail.filter(mark=>mark.life>0);
  if(Economy.extra==='goldtrail'&&(!trail.length||Math.hypot(hole.x-trail[trail.length-1].x,hole.y-trail[trail.length-1].y)>9))trail.push({x:hole.x+rand(-4,4),y:hole.y+rand(-4,4),life:.75});let dx=0,dy=0;if(keys.has('arrowleft')||keys.has('a'))dx--;if(keys.has('arrowright')||keys.has('d'))dx++;if(keys.has('arrowup')||keys.has('w'))dy--;if(keys.has('arrowdown')||keys.has('s'))dy++;
  if(!dx&&!dy&&pointer){dx=pointer.x-width/2;dy=pointer.y-height/2;if(Math.hypot(dx,dy)<7){dx=0;dy=0}}
+  if(demoActive&&!dx&&!dy){const aim=demoAim();dx=aim.x;dy=aim.y}
  // Convert screen direction back to the ground plane for intuitive controls.
  const screenX=dx,screenY=dy;dx=screenX/(2*ISO_X)+screenY/(2*ISO_Y);dy=-screenX/(2*ISO_X)+screenY/(2*ISO_Y);
  const length=Math.hypot(dx,dy);if(length){const speed=210+hole.r*.45;hole.x=Math.max(hole.r,Math.min(WORLD-hole.r,hole.x+dx/length*speed*dt));hole.y=Math.max(hole.r,Math.min(WORLD-hole.r,hole.y+dy/length*speed*dt))}
- for(const o of objects){if(o.sinking){o.sinking-=dt;if(o.sinking<=0)o.gone=true}else if(o.r<hole.r*.78&&Math.hypot(o.x-hole.x,o.y-hole.y)<hole.r-o.r*.25){o.sinkDuration=rand(.5,.85);o.sinking=o.sinkDuration;o.spin=rand(-2.8,2.8);o.sway=rand(-16,16);o.lift=rand(9,30);o.wobble=rand(5,10);o.tilt=rand(-1.15,1.15);sound('eat',o.r);const points=o.type==='building'?100:o.type==='car'?30:o.type==='fountain'?50:['tree','palm','umbrella','bench','planter'].includes(o.type)?15:5;score+=points;eaten++;awardCoins(1+Math.floor(points/15));hole.r=Math.min(125,Math.sqrt(hole.r*hole.r+o.r*o.r*.23));const milestone=Math.floor(hole.r/22);if(milestone>growthMilestone){awardCoins((milestone-growthMilestone)*25);growthMilestone=milestone}particles.push({x:o.x,y:o.y-15,points,life:1})}}
+ for(const o of objects){if(o.sinking){o.sinking-=dt;if(o.sinking<=0)o.gone=true}else if(o.r<hole.r*.78&&Math.hypot(o.x-hole.x,o.y-hole.y)<hole.r-o.r*.25){o.sinkDuration=rand(.5,.85);o.sinking=o.sinkDuration;o.spin=rand(-2.8,2.8);o.sway=rand(-16,16);o.lift=rand(9,30);o.wobble=rand(5,10);o.tilt=rand(-1.15,1.15);sound('eat',o.r);const points=o.type==='building'?100:o.type==='car'?30:o.type==='fountain'?50:['tree','palm','umbrella','bench','planter'].includes(o.type)?15:5;score+=points;eaten++;if(score>=nextScoreEvent){nextScoreEvent=score+250;gameEvent('score',{score,eaten})}awardCoins(1+Math.floor(points/15));hole.r=Math.min(125,Math.sqrt(hole.r*hole.r+o.r*o.r*.23));const milestone=Math.floor(hole.r/22);if(milestone>growthMilestone){awardCoins((milestone-growthMilestone)*25);growthMilestone=milestone}particles.push({x:o.x,y:o.y-15,points,life:1})}}
  objects=objects.filter(o=>!o.gone);particles.forEach(p=>{p.life-=dt;p.y-=dt*30});particles=particles.filter(p=>p.life>0);updateHUD();if(!remaining||!objects.length)finish();
  }
  const offset=state==='ready'?140:0;const targetX=hole.x-offset,targetY=hole.y+offset;camera.x+=(targetX-camera.x)*Math.min(1,dt*7);camera.y+=(targetY-camera.y)*Math.min(1,dt*7);draw();requestAnimationFrame(frame)}
-function start(){if(!Economy.owns(level)||!Economy.owns(mouth))return;roundCoins=0;growthMilestone=1;trail=[];syncEconomy();$('#setup').hidden=true;$('#new-round').hidden=true;unlockAudio();sound('start');hole={x:920,y:960,r:22};score=0;eaten=0;remaining=ROUND;populate();state='playing';pointer=null;keys.clear();$('#overlay').hidden=true;$('#hud').hidden=false;$('#pause').hidden=false;$('#pause').textContent='Ⅱ';$('#pause').setAttribute('aria-label','Pause game');document.body.classList.add('playing');$('#hint').textContent='Eat objects smaller than your hole. Keep moving to grow.';updateHUD()}
-function finish(){if(state!=='playing'&&state!=='paused')return;const completionBonus=(remaining===0||objects.length===0)&&eaten>0?25:0;if(completionBonus)awardCoins(completionBonus);$('#earnings').textContent=`◈ +${roundCoins} coins earned${completionBonus?' (includes 25 for finishing the round)':''}. Balance: ${Economy.coins}. Visit the shop for your next unlock.`;$('#hud').hidden=true;$('#setup').hidden=false;$('#new-round').hidden=true;state='ended';sound('end');best=Math.max(best,score);try{localStorage.setItem('vacuum-town-best',best)}catch{}$('#overlay').hidden=false;$('#pause').hidden=true;$('#eyebrow').textContent='THAT WAS A TASTY LITTLE TOWN.';$('#title').innerHTML=score.toLocaleString()+' points.<br><em>Still hungry?</em>';$('#description').textContent=`You swallowed ${eaten} objects and grew to ${(hole.r/22).toFixed(1)}× your starting size.`;$('#start').innerHTML='Play again <span>◉</span>';$('#best').textContent='PERSONAL BEST · '+best.toLocaleString()+' POINTS'}
-function pause(){unlockAudio();sound('pause');if(state==='playing'){$('#setup').hidden=true;$('#new-round').hidden=false;state='paused';$('#overlay').hidden=false;$('#eyebrow').textContent='TAKE A BREATHER.';$('#title').innerHTML='A little<br><em>intermission.</em>';$('#description').textContent='Your appetite can wait. The town will still be here.';$('#earnings').textContent=`◈ +${roundCoins} coins earned this round. Already saved to your wallet.`;$('#start').innerHTML='Keep eating <span>◉</span>';$('#pause').textContent='▶';$('#pause').setAttribute('aria-label','Resume game')}else if(state==='paused'){state='playing';$('#new-round').hidden=true;$('#overlay').hidden=true;$('#pause').textContent='Ⅱ';$('#pause').setAttribute('aria-label','Pause game')}}
+function start(){if(!Economy.owns(level)||!Economy.owns(mouth))return;roundCoins=0;growthMilestone=1;trail=[];syncEconomy();$('#setup').hidden=true;$('#new-round').hidden=true;unlockAudio();sound('start');hole={x:920,y:960,r:22};score=0;eaten=0;remaining=ROUND;populate();state='playing';pointer=null;keys.clear();$('#overlay').hidden=true;$('#hud').hidden=false;$('#pause').hidden=false;$('#pause').textContent='Ⅱ';$('#pause').setAttribute('aria-label','Pause game');document.body.classList.add('playing');$('#hint').textContent='Eat objects smaller than your hole. Keep moving to grow.';updateHUD();gameEvent('state',{state:'playing'})}
+function finish(){if(state!=='playing'&&state!=='paused')return;const completionBonus=(remaining===0||objects.length===0)&&eaten>0?25:0;if(completionBonus)awardCoins(completionBonus);$('#earnings').textContent=`◈ +${roundCoins} coins earned${completionBonus?' (includes 25 for finishing the round)':''}. Balance: ${Economy.coins}. Visit the shop for your next unlock.`;$('#hud').hidden=true;$('#setup').hidden=false;$('#new-round').hidden=true;state='ended';sound('end');best=Math.max(best,score);try{localStorage.setItem('vacuum-town-best',best)}catch{}$('#overlay').hidden=false;$('#pause').hidden=true;$('#eyebrow').textContent='THAT WAS A TASTY LITTLE TOWN.';$('#title').innerHTML=score.toLocaleString()+' points.<br><em>Still hungry?</em>';$('#description').textContent=`You swallowed ${eaten} objects and grew to ${(hole.r/22).toFixed(1)}× your starting size.`;$('#start').innerHTML='Play again <span>◉</span>';$('#best').textContent='PERSONAL BEST · '+best.toLocaleString()+' POINTS';gameEvent(completionBonus?'win':'gameover',{score,eaten,label:completionBonus?'round-complete':'round-ended',remaining:Math.ceil(remaining)});demoActive=false}
+function pause(){unlockAudio();sound('pause');if(state==='playing'){$('#setup').hidden=true;$('#new-round').hidden=false;state='paused';$('#overlay').hidden=false;$('#eyebrow').textContent='TAKE A BREATHER.';$('#title').innerHTML='A little<br><em>intermission.</em>';$('#description').textContent='Your appetite can wait. The town will still be here.';$('#earnings').textContent=`◈ +${roundCoins} coins earned this round. Already saved to your wallet.`;$('#start').innerHTML='Keep eating <span>◉</span>';$('#pause').textContent='▶';$('#pause').setAttribute('aria-label','Resume game')}else if(state==='paused'){state='playing';$('#new-round').hidden=true;$('#overlay').hidden=true;$('#pause').textContent='Ⅱ';$('#pause').setAttribute('aria-label','Pause game')}gameEvent('state',{state})}
 $('#start').addEventListener('click',()=>state==='paused'?pause():start());$('#pause').addEventListener('click',pause);
 addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key))e.preventDefault();keys.add(key);if(key==='escape'&&!$('#shop').open)pause()});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)pointer={x:e.clientX,y:e.clientY}});canvas.addEventListener('pointerdown',e=>{pointer={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')pointer=null});canvas.addEventListener('pointerleave',()=>pointer=null);addEventListener('blur',()=>{keys.clear();pointer=null;if(state==='playing')pause()});
 if(!Economy.storageAvailable)$('#earnings').textContent='Browser storage is unavailable; coins and unlocks last for this visit only.';else $('#earnings').textContent='Earn coins with every object, plus 25 each time you grow a full size. Visit the shop to unlock more.';
 if(best)$('#best').textContent='PERSONAL BEST · '+best.toLocaleString()+' POINTS';populate();requestAnimationFrame(frame);
+// ---------------------------------------------------------------------------
+// Optional game-side control API for the network INDEX avatar. The game never
+// depends on INDEX: the demo is a small scripted bot and normal play is untouched.
+// ---------------------------------------------------------------------------
+var demoActive=false,demoTarget=null,demoRetarget=0,demoWanderAngle=0,nextScoreEvent=250;
+function gameEvent(type,extra={}){
+ try{
+  if(typeof CustomEvent==='function'&&typeof dispatchEvent==='function')dispatchEvent(new CustomEvent('vacuumTown:event',{detail:Object.assign({v:1,type},extra)}));
+ }catch{}
+}
+function demoPickTarget(){
+ const edible=objects.filter(o=>!o.sinking&&!o.gone&&o.r<hole.r*.78);
+ if(!edible.length){demoWanderAngle+=.8;const d=Math.min(420,WORLD*.35);return {x:Math.max(hole.r,Math.min(WORLD-hole.r,hole.x+Math.cos(demoWanderAngle)*d)),y:Math.max(hole.r,Math.min(WORLD-hole.r,hole.y+Math.sin(demoWanderAngle)*d))}}
+ edible.sort((a,b)=>Math.hypot(a.x-hole.x,a.y-hole.y)-Math.hypot(b.x-hole.x,b.y-hole.y));
+ // Mostly chase the nearest snack, but sometimes drift to a nearby alternative so
+ // the run looks hand-played rather than perfectly optimal.
+ const pool=edible.slice(0,Math.min(5,edible.length));
+ return Math.random()<.3?pick(pool):edible[0];
+}
+function demoAim(){
+ if(!demoTarget||demoTarget.gone||demoTarget.sinking||animationTime-demoRetarget>.45){demoTarget=demoPickTarget();demoRetarget=animationTime}
+ const dx=demoTarget.x-hole.x,dy=demoTarget.y-hole.y,len=Math.hypot(dx,dy);
+ if(len<3)return {x:0,y:0};
+ return {x:(dx/len-dy/len)*ISO_X*10,y:(dx/len+dy/len)*ISO_Y*10};
+}
+function stopDemo(reason='api'){
+ if(!demoActive)return false;
+ demoActive=false;demoTarget=null;keys.clear();pointer=null;
+ gameEvent('state',{state,demo:false,label:reason});
+ return true;
+}
+function startDemo(){
+ if(state==='paused')pause();
+ demoActive=true;demoTarget=null;demoRetarget=0;keys.clear();pointer=null;
+ if(state!=='playing')start();
+ if(state!=='playing'){demoActive=false;return false}
+ gameEvent('state',{state:'playing',demo:true,label:'demo'});
+ return true;
+}
+function restartDemo(){
+ demoActive=true;demoTarget=null;demoRetarget=0;keys.clear();pointer=null;start();
+ gameEvent('state',{state:'playing',demo:true,label:'restart'});
+ return true;
+}
+globalThis.vacuumTown={
+ version:1,
+ control:{
+  getState(){return {state,score,eaten,remaining:Math.ceil(remaining),level,best,demo:demoActive,hole:{x:Math.round(hole.x),y:Math.round(hole.y),r:Math.round(hole.r*10)/10}}},
+  startDemo,
+  stopDemo,
+  restart:restartDemo
+ }
+};
+// Any real keyboard or pointer input hands control straight back to the player.
+addEventListener('keydown',()=>{if(demoActive)stopDemo('user')},true);
+addEventListener('pointerdown',()=>{if(demoActive)stopDemo('user')},true);
+addEventListener('pointermove',()=>{if(demoActive)stopDemo('user')},true);
